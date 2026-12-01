@@ -8,42 +8,42 @@
 
 // Temperature / humidity sensor
 #define DHT_PIN        2
-#define DHT_TYPE       DHT22      // change to DHT11 if that's what you have
+#define DHT_TYPE       DHT22     // Or DHT11
 
 // LED board (8x8 = 64 pixels; change WIDTH/HEIGHT for other sizes)
 #define LED_PIN        6
 #define MATRIX_WIDTH   8
 #define MATRIX_HEIGHT  8
 #define NUM_LEDS       (MATRIX_WIDTH * MATRIX_HEIGHT)
-#define LED_BRIGHTNESS 40         // 0-255; keep low to limit current draw
+#define LED_BRIGHTNESS 40         
 
 // Ultrasonic sensor + servo
 const uint8_t TRIG_PIN  = 12;
 const uint8_t ECHO_PIN  = 13;
 const uint8_t SERVO_PIN = 9;
-const uint8_t SERVO_CENTER = 90;  // degrees; trim if the sensor isn't straight
+const uint8_t SERVO_CENTER = 90;  // degrees
 const uint8_t SERVO_LEFT   = 150;
-const uint8_t SERVO_RIGHT  = 30;  // swap LEFT/RIGHT if your servo is mirrored
+const uint8_t SERVO_RIGHT  = 30;  // swap LEFT/RIGHT if servo mirrored
 
 // Motor driver (L293D / L298N)
-const uint8_t ENA = 5, IN1 = 7,  IN2 = 8;    // left motor
-const uint8_t ENB = 3, IN3 = 10, IN4 = 11;   // right motor
-const uint8_t DRIVE_SPEED = 180;             // 0-255 PWM
+const uint8_t ENA = 5, IN1 = 7,  IN2 = 8;    
+const uint8_t ENB = 3, IN3 = 10, IN4 = 11;   
+const uint8_t DRIVE_SPEED = 180;             
 const uint8_t TURN_SPEED  = 160;
-const uint8_t LEFT_TRIM   = 0;               // add PWM to the left/right motor if the
-const uint8_t RIGHT_TRIM  = 0;               // rover drifts (applied to DRIVE_SPEED)
+const uint8_t LEFT_TRIM   = 0;               
+const uint8_t RIGHT_TRIM  = 0;               
 
 // Navigation
-const int OBSTACLE_CM          = 20;   // react when closer than this
-const int CLEAR_CM             = 999;  // value used when no echo is received
-const unsigned long TURN_90_MS = 600;  // time to spin ~90 degrees (calibrate!)
+const int OBSTACLE_CM          = 20;   
+const int CLEAR_CM             = 999;  
+const unsigned long TURN_90_MS = 600;  // time to spin ~90 degrees, so calibrate this
 const unsigned long PING_EVERY_MS = 60;
 
 // Safety / sensing
-const float TEMP_STOP_C        = 35.0; // stop driving above this
-const float TEMP_RESUME_C      = 33.0; // resume below this (hysteresis)
-const unsigned long SENSE_EVERY_MS = 2000;  // DHT22 needs >= 2 s between reads
-const unsigned long LED_EVERY_MS   = 100;   // LED refresh (keeps servo jitter low)
+const float TEMP_STOP_C        = 35.0; // could be set to the same as resume
+const float TEMP_RESUME_C      = 33.0; 
+const unsigned long SENSE_EVERY_MS = 2000;  
+const unsigned long LED_EVERY_MS   = 100;   
 
 // Colour scale for temperature display
 const float TEMP_MIN_C = 10.0;
@@ -65,7 +65,7 @@ RoverState state = FORWARD;
 unsigned long stateStart = 0;
 unsigned long turnDuration = 0;
 bool turningRight = true;
-uint8_t closeHits = 0;                 // consecutive "too close" pings
+uint8_t closeHits = 0;                 // consecutive "too close' pings
 
 unsigned long lastSense = 0, lastPing = 0, lastLed = 0;
 int lastDistance = CLEAR_CM;
@@ -98,9 +98,9 @@ int readDistanceCm() {
   delayMicroseconds(10);
   digitalWrite(TRIG_PIN, LOW);
 
-  unsigned long us = pulseIn(ECHO_PIN, HIGH, 25000UL);   // ~4 m max, 25 ms timeout
+  unsigned long us = pulseIn(ECHO_PIN, HIGH, 25000UL);   
   if (us == 0) return CLEAR_CM;
-  return (int)(us / 58UL);                               // microseconds -> cm
+  return (int)(us / 58UL);                               
 }
 
 // Median of three pings (filters out the occasional bad echo).
@@ -156,7 +156,7 @@ void updateRover() {
     if (state != HALTED) { stopMotors(); state = HALTED; }
     return;
   }
-  if (state == HALTED) {                // conditions cleared -> resume driving
+  if (state == HALTED) {               // if _cleared_ -> resume driving
     state = FORWARD;
     closeHits = 0;
     driveForward();
@@ -171,7 +171,7 @@ void updateRover() {
       closeHits = (lastDistance < OBSTACLE_CM) ? closeHits + 1 : 0;
       if (closeHits >= 2) {
         closeHits = 0;
-        scanAndChooseTurn();            // blocking ~1.5 s while the rover is stopped
+        scanAndChooseTurn();          
       }
     }
   } else if (state == TURNING) {
@@ -189,12 +189,12 @@ void updateRover() {
 uint32_t tempToColor(float t) {
   float x = constrain((t - TEMP_MIN_C) / (TEMP_MAX_C - TEMP_MIN_C), 0.0, 1.0);
   uint8_t r, g, b;
-  if (x < 0.5) {                       // blue -> green
+  if (x < 0.5) {                       
     float k = x / 0.5;
     r = 0;
     g = (uint8_t)(255 * k);
     b = (uint8_t)(255 * (1.0 - k));
-  } else {                             // green -> red
+  } else {                             
     float k = (x - 0.5) / 0.5;
     r = (uint8_t)(255 * k);
     g = (uint8_t)(255 * (1.0 - k));
@@ -203,8 +203,6 @@ uint32_t tempToColor(float t) {
   return matrix.Color(r, g, b);
 }
 
-// Pixel index for (col, row); row 0 = bottom. Assumes plain left-to-right,
-// row-by-row wiring. For a serpentine (zig-zag) board, flip odd rows.
 uint16_t pixelIndex(uint8_t col, uint8_t row) {
   uint8_t physRow = (MATRIX_HEIGHT - 1) - row;
   return physRow * MATRIX_WIDTH + col;
@@ -213,7 +211,7 @@ uint16_t pixelIndex(uint8_t col, uint8_t row) {
 void showReadings() {
   matrix.clear();
 
-  if (!sensorOk) {                     // error pattern: blinking red X
+  if (!sensorOk) {                     
     if ((millis() / 500) % 2) {
       for (uint8_t i = 0; i < MATRIX_WIDTH && i < MATRIX_HEIGHT; i++) {
         matrix.setPixelColor(pixelIndex(i, i), matrix.Color(255, 0, 0));
@@ -226,7 +224,7 @@ void showReadings() {
 
   uint32_t color = tempToColor(temperatureC);
   float h = constrain(humidity, 0.0, 100.0);
-  uint8_t rowsLit = (uint8_t)round(h / 100.0 * MATRIX_HEIGHT);   // 0..HEIGHT
+  uint8_t rowsLit = (uint8_t)round(h / 100.0 * MATRIX_HEIGHT);   
 
   for (uint8_t row = 0; row < rowsLit; row++)
     for (uint8_t col = 0; col < MATRIX_WIDTH; col++)
@@ -301,7 +299,7 @@ void setup() {
   }
 
   Serial.println(F("EnviroRover ready"));
-  delay(2000);                         // let the DHT settle before first read
+  delay(2000);                         
   readSensor();
   lastSense = millis();
 
@@ -321,6 +319,6 @@ void loop() {
 
   if (now - lastLed >= LED_EVERY_MS) {
     lastLed = now;
-    showReadings();                    // NeoPixel updates briefly disable interrupts
+    showReadings();                    
   }
 }
